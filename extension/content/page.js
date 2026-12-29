@@ -1,4 +1,4 @@
-/* Runs inside the page: applies the saved CSS, and lets the panel pick and inspect elements.
+/* Runs inside the page, and inside each embedded page (iframe) the extension may reach: applies the saved CSS, and lets the panel pick and inspect elements.
    It is injected both by a click on the toolbar icon and, on allowed sites, at the start of each page load. */
 (() => {
   if (globalThis.__asob?.alive()) return;
@@ -7,6 +7,11 @@
   const M = AsobModel;
   const life = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, { ...options, signal: life.signal });
+
+  // Edits belong to the site the content comes from, so an embedded page keeps its own.
+  // A blank or inline frame has no address and takes its parent's.
+  const siteHost = location.host || (/^https?:/.test(self.origin) ? new URL(self.origin).host : '');
+  const pathNow = () => (location.host ? location.pathname : '/(embedded)');
 
   /* ---------- Applying saved CSS ---------- */
 
@@ -20,7 +25,7 @@
 
   function render() {
     const live = doc && doc.enabled;
-    const css = live ? [M.toCss(doc, location.pathname), M.customCss(doc, location.pathname)] : ['', ''];
+    const css = live ? [M.toCss(doc, pathNow()), M.customCss(doc, pathNow())] : ['', ''];
     styles.forEach((el, i) => {
       if (el.textContent !== css[i]) el.textContent = css[i];
       if (!css[i]) el.remove(); else if (!el.isConnected) document.documentElement?.append(el);
@@ -36,7 +41,7 @@
     render();
   }
 
-  const storageKey = M.key(location.host);
+  const storageKey = M.key(siteHost);
   chrome.storage.local.get(storageKey).then((s) => { if (!doc) accept(s[storageKey]); });
   const onStored = (changes, area) => {
     if (area === 'local' && changes[storageKey]) accept(changes[storageKey].newValue);
@@ -51,10 +56,10 @@
   keeper.observe(document, { childList: true });
   if (document.documentElement) keeper.observe(document.documentElement, { childList: true });
 
-  let lastPath = location.pathname;
+  let lastPath = pathNow();
   const onMoved = () => {
-    if (location.pathname === lastPath) return;
-    lastPath = location.pathname;
+    if (pathNow() === lastPath) return;
+    lastPath = pathNow();
     render();
     post({ type: 'moved', path: lastPath });
   };
@@ -117,13 +122,15 @@
   shadow.innerHTML = `
     <style>
       div { position: fixed; box-sizing: border-box; pointer-events: none; display: none; }
+      /* The faint tint matters: Chrome sends the pointer to the embedded page if the shield paints nothing. */
+      #shields div { display: block; pointer-events: auto; background: rgb(0 0 0 / .01); }
       #hover { outline: 2px dashed #e4432d; background: rgb(228 67 45 / .08); }
       #chosen { outline: 2px solid #e4432d; }
       #tag { background: #e4432d; color: #fff; font: 600 11px/18px system-ui, sans-serif; padding: 0 6px;
              white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
     </style>
-    <div id="chosen"></div><div id="hover"></div><div id="tag"></div>`;
-  const [chosenBox, hoverBox, tag] = ['chosen', 'hover', 'tag'].map((id) => shadow.getElementById(id));
+    <div id="shields" style="display:contents"></div><div id="chosen"></div><div id="hover"></div><div id="tag"></div>`;
+  const [chosenBox, hoverBox, tag, shields] = ['chosen', 'hover', 'tag', 'shields'].map((id) => shadow.getElementById(id));
 
   let picking = false, hovered = null, chosen = null, frame = 0;
 
@@ -135,7 +142,21 @@
     box.style.cssText = `display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
     return r;
   }
+  /* An embedded page swallows the pointer. Frames that also run this script do their own picking and say so.
+     The others get a clear shield while picking, so that at least the frame itself can be picked. */
+  const reached = new Map(); // window of an embedded page -> the pick it answered
+  let pickId = '';
+  on(window, 'message', (e) => { if (e.source && typeof e.data?.asSeenPick === 'string') reached.set(e.source, e.data.asSeenPick); });
+  const isReached = (frame) => !!pickId && reached.get(frame.contentWindow) === pickId;
+  function drawShields() {
+    const frames = picking ? [...document.querySelectorAll('iframe, frame')].filter((f) => !isReached(f)) : [];
+    while (shields.children.length > frames.length) shields.lastChild.remove();
+    while (shields.children.length < frames.length) shields.append(document.createElement('div'));
+    frames.forEach((f, i) => place(shields.children[i], f));
+  }
+
   function draw() {
+    drawShields();
     place(chosenBox, chosen);
     const r = place(hoverBox, hovered);
     if (r) {
@@ -154,8 +175,8 @@
   /* ---------- Picking ---------- */
 
   const elementAt = (e) => {
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    return el && el !== host ? el : null;
+    const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x !== host);
+    return el && !(/^i?frame$/.test(el.localName) && isReached(el)) ? el : null;
   };
   function setPicking(value) {
     if (picking === value) return;
@@ -163,6 +184,12 @@
     hovered = null;
     refreshOverlay();
     post({ type: 'picking', on: picking });
+  }
+
+  // The site inside a frame this script does not run in, or ''.
+  function embeddedHost(el) {
+    if (!/^i?frame$/.test(el.localName) || isReached(el)) return '';
+    try { const u = new URL(el.src); return /^https?:$/.test(u.protocol) ? u.host : ''; } catch { return ''; }
   }
 
   let wanted = []; // the properties the panel shows
@@ -177,6 +204,7 @@
       parents,
       hasChild: !!chosen.firstElementChild,
       candidates: candidates(chosen),
+      embedded: embeddedHost(chosen),
       computed: Object.fromEntries(wanted.map((p) => [p, cs.getPropertyValue(p)]))
     };
   }
@@ -199,6 +227,7 @@
     }, { capture: true, passive: false });
   }
   on(window, 'pointermove', (e) => { if (picking) hovered = elementAt(e); }, { capture: true });
+  on(window, 'pointerout', (e) => { if (picking && !e.relatedTarget) hovered = null; }, { capture: true });
   on(window, 'keydown', (e) => {
     if (!picking || e.key !== 'Escape') return;
     e.preventDefault();
@@ -212,9 +241,15 @@
   const post = (message) => { try { port?.postMessage(message); } catch { port = null; } };
 
   const commands = {
-    hello: (m) => { wanted = m.props; return { host: location.host, path: location.pathname, protocol: location.protocol }; },
+    hello: (m) => { wanted = m.props; return { host: siteHost, path: pathNow() }; },
     preview: (m) => { accept(m.doc); return { ok: true }; },
-    pick: (m) => { setPicking(m.on); },
+    pick: (m) => {
+      if (m.on) {
+        pickId = m.id;
+        if (window !== window.parent) window.parent.postMessage({ asSeenPick: m.id }, '*');
+      }
+      setPicking(m.on);
+    },
     describe: () => describe(),
     ancestor: (m) => { // m.up steps above the current element
       let el = chosen;
@@ -246,6 +281,7 @@
   };
   chrome.runtime.onMessage.addListener(onMessage);
   chrome.runtime.onConnect.addListener(onConnect);
+  chrome.runtime.sendMessage({ type: 'ready' }).catch(() => {}); // an open panel will want to know
 
   globalThis.__asob = {
     alive: () => { try { return !!chrome.runtime?.id && !life.signal.aborted; } catch { return false; } },

@@ -22,7 +22,7 @@ const syncKeepScript = () => (syncing = syncing.then(async () => {
   }
   const script = {
     id: KEEP_SCRIPT, matches, js: ['shared/model.js', 'content/page.js'],
-    runAt: 'document_start', persistAcrossSessions: true
+    allFrames: true, matchOriginAsFallback: true, runAt: 'document_start', persistAcrossSessions: true
   };
   await (existing ? chrome.scripting.updateContentScripts([script]) : chrome.scripting.registerContentScripts([script]));
 }).catch((e) => console.error('Could not update the keep-edits script', e)));

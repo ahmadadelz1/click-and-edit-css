@@ -6,50 +6,89 @@ const M = AsobModel, Drive = AsobDrive;
 const $ = (id) => document.getElementById(id);
 const tabId = Number(new URLSearchParams(location.search).get('tab'));
 
-let page = null;        // { host, path } while connected
-let port = null;
+/* A tab holds the page itself (frame 0) and any embedded pages the extension may reach.
+   Each belongs to its own site, with its own saved edits. The panel edits one at a time: `page`. */
+const frames = new Map(); // frame id -> { id, host, path, port }
+const sites = new Map();  // host -> { doc, past, future } for the sites not being edited right now
+let page = null;
 let doc = null;
 let info = null;        // what the page says about the chosen element
 let selector = '';      // which elements the edits go to
 let scope = 'page';
-let picking = false;
+let picking = false, pickId = '';
 let past = [], future = [], lastEdit = { key: '', at: 0 };
 
 /* ---------- Connection to the page ---------- */
 
-const ask = (message) => chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
-const tell = (message) => { ask(message).catch(() => {}); }; // the page may have just gone; reconnecting handles it
+const askFrame = (frameId, message) => chrome.tabs.sendMessage(tabId, message, { frameId });
+const ask = (message) => askFrame(page.id, message);
+const tellFrame = (frameId, message) => { askFrame(frameId, message).catch(() => {}); }; // it may have just gone; reconnecting handles it
+const tell = (message) => tellFrame(page.id, message);
+const tellAll = (message, test = () => true) => { for (const f of frames.values()) if (test(f)) tellFrame(f.id, message); };
+
+const attaching = new Set();
+async function attach(id) {
+  if (frames.has(id) || attaching.has(id)) return;
+  attaching.add(id);
+  try {
+    const hello = await askFrame(id, { type: 'hello', props: PROPS });
+    if (!hello.host) throw new Error('unsupported');
+    const key = M.key(hello.host);
+    const stored = (await chrome.storage.local.get(key))[key];
+    if (page?.host !== hello.host && !sites.has(hello.host)) {
+      sites.set(hello.host, { doc: stored || M.emptyDoc(hello.host), past: [], future: [] });
+    }
+    const port = chrome.tabs.connect(tabId, { name: 'panel', frameId: id });
+    const frame = { id, host: hello.host, path: hello.path, port };
+    port.onMessage.addListener((m) => fromPage(frame, m));
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      if (frames.get(id) !== frame) return;
+      frames.delete(id);
+      if (id === 0) {
+        setPicking(false);
+        setTimeout(connect, 60);
+      } else {
+        if (page === frame && frames.has(0)) activate(frames.get(0));
+        renderSites();
+        setTimeout(discover, 300); // it may only have moved to another page
+      }
+    });
+    frames.set(id, frame);
+    tellFrame(id, { type: 'preview', doc: page?.host === frame.host ? doc : sites.get(frame.host).doc });
+    if (picking) tellFrame(id, { type: 'pick', on: true, id: pickId });
+    renderSites();
+  } finally {
+    attaching.delete(id);
+  }
+}
+
+async function inject() {
+  const results = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true }, files: ['shared/model.js', 'content/page.js'], injectImmediately: true
+  });
+  return results.map((r) => r.frameId);
+}
+// Finds embedded pages that appeared since the last look.
+async function discover() {
+  if (!frames.has(0)) return;
+  const ids = await inject().catch(() => []);
+  await Promise.allSettled(ids.map(attach));
+}
 
 let connecting = false, offlineTimer = 0;
 async function connect() {
-  if (port || connecting) return;
+  if (frames.has(0) || connecting) return;
   connecting = true;
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['shared/model.js', 'content/page.js'], injectImmediately: true });
-    const hello = await ask({ type: 'hello', props: PROPS });
-    if (!hello.host || !/^https?:$/.test(hello.protocol)) throw new Error('unsupported');
-    const stored = (await chrome.storage.local.get(M.key(hello.host)))[M.key(hello.host)];
-    const p = chrome.tabs.connect(tabId, { name: 'panel', frameId: 0 });
-    p.onMessage.addListener(fromPage);
-    p.onDisconnect.addListener(() => {
-      void chrome.runtime.lastError;
-      if (port !== p) return;
-      port = null;
-      setPicking(false);
-      setTimeout(connect, 60);
-    });
-    port = p;
-    if (page?.host !== hello.host) { past = []; future = []; doc = null; }
-    page = { host: hello.host, path: hello.path };
-    if (!saveTimer || !doc) doc = stored || M.emptyDoc(page.host);
-    info = null;
-    tell({ type: 'preview', doc });
+    const ids = await inject();
+    await attach(0);
+    if (!frames.has(0)) throw new Error('not ready');
     clearTimeout(offlineTimer);
-    offlineTimer = 0;
     $('offline').hidden = true;
     $('app').hidden = false;
-    renderAll();
-    checkAccess();
+    activate(frames.get(0));
+    Promise.allSettled(ids.map(attach));
   } catch (e) {
     // Give a page that is still loading a moment before saying it cannot be edited.
     clearTimeout(offlineTimer);
@@ -57,6 +96,25 @@ async function connect() {
   } finally {
     connecting = false;
   }
+}
+
+// Makes a frame the one being edited, and puts the previous site's edits and history aside.
+function activate(frame) {
+  if (page && page.host !== frame.host) {
+    flush();
+    sites.set(page.host, { doc, past, future });
+  }
+  if (page?.host !== frame.host) {
+    ({ doc, past, future } = sites.get(frame.host));
+    sites.delete(frame.host);
+    lastEdit = { key: '', at: 0 };
+  }
+  page = frame;
+  info = null;
+  tellAll({ type: 'release' }, (f) => f !== frame);
+  renderSites();
+  renderAll();
+  checkAccess();
 }
 
 function showOffline(e) {
@@ -69,13 +127,17 @@ function showOffline(e) {
   $('offline').hidden = false;
 }
 
-chrome.tabs.onUpdated.addListener((id, change) => { if (id === tabId && change.status) connect(); });
-chrome.runtime.onMessage.addListener((m) => { if (m.type === 'activated' && m.tabId === tabId) connect(); });
+chrome.tabs.onUpdated.addListener((id, change) => { if (id === tabId && change.status) { if (frames.has(0)) discover(); else connect(); } });
+chrome.runtime.onMessage.addListener((m, sender) => {
+  if (m.type === 'activated' && m.tabId === tabId) connect();
+  if (m.type === 'ready' && sender.tab?.id === tabId && sender.frameId && frames.has(0)) attach(sender.frameId).catch(() => {});
+});
 
-function fromPage(m) {
-  if (m.type === 'picking') setPicking(m.on);
-  if (m.type === 'moved') { page.path = m.path; renderAll(); }
+function fromPage(frame, m) {
+  if (m.type === 'picking' && !m.on && picking) stopPicking();
+  if (m.type === 'moved') { frame.path = m.path; if (frame === page) renderAll(); }
   if (m.type === 'chosen') {
+    if (frame !== page) activate(frame);
     info = m.info;
     selector = info?.candidates[0].selector || '';
     showTab('style');
@@ -99,7 +161,7 @@ function commit(next, key = '') {
 
 function setDoc(next) {
   doc = { ...next, rev: Math.max(Date.now(), doc.rev + 1) };
-  tell({ type: 'preview', doc });
+  tellAll({ type: 'preview', doc }, (f) => f.host === page.host);
   save();
   renderAll();
   refreshInfo();
@@ -164,6 +226,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[Drive.STATE]) renderDrive();
   const change = page && changes[M.key(page.host)];
   if (Object.keys(changes).some((k) => k.startsWith(M.PREFIX))) renderCount();
+  for (const [host, site] of sites) {
+    const other = changes[M.key(host)];
+    if (other && (other.newValue ? other.newValue.rev > site.doc.rev : M.hasEdits(site.doc))) {
+      sites.set(host, { doc: other.newValue || M.emptyDoc(host), past: [], future: [] });
+    }
+  }
   if (!change || saveTimer) return;
   const next = change.newValue || M.emptyDoc(page.host);
   if (change.newValue ? next.rev <= doc.rev : !M.hasEdits(doc)) return;
@@ -200,6 +268,8 @@ function renderEditor(force = false) {
         return control.el;
       }))));
   }
+  $('embedded').hidden = !info.embedded;
+  $('embedded-text').textContent = `This part of the page comes from ${info.embedded}. Allow the extension there to edit what is inside.`;
   $('what-label').textContent = info.label;
   $('what-text').textContent = info.text;
   $('what').title = `${info.parents.join(' › ')}\n${info.text}`;
@@ -274,6 +344,25 @@ function setScope(value) {
   renderEditor(true);
 }
 
+// Only shown when the page embeds other sites the extension can edit.
+function renderSites() {
+  const hosts = [...new Set([...frames.values()].map((f) => f.host))];
+  $('site').hidden = hosts.length > 1;
+  $('site-pick').hidden = hosts.length < 2;
+  $('site-pick').replaceChildren(...hosts.map((host) => h('option', { value: host }, host)));
+  if (page) $('site-pick').value = page.host;
+}
+
+async function startPicking() {
+  pickId = crypto.randomUUID();
+  setPicking(true);
+  tellAll({ type: 'pick', on: true, id: pickId });
+  await discover();
+}
+function stopPicking() {
+  setPicking(false);
+  tellAll({ type: 'pick', on: false });
+}
 function setPicking(value) {
   picking = value;
   $('pick').setAttribute('aria-pressed', value);
@@ -314,9 +403,13 @@ function confirm(text, yes) {
 /* ---------- Loading edits on every visit ---------- */
 
 let allowed = false;
-const origins = () => [`*://${page.host.replace(/:\d+$/, '')}/*`];
+const originsOf = (host) => [`*://${host.replace(/:\d+$/, '')}/*`];
+const origins = () => originsOf(page.host);
 async function checkAccess() {
-  allowed = await chrome.permissions.contains({ origins: origins() });
+  const { host } = page;
+  const answer = await chrome.permissions.contains({ origins: originsOf(host) });
+  if (page.host !== host) return;
+  allowed = answer;
   renderKeep();
 }
 function renderKeep() {
@@ -373,7 +466,11 @@ const backUpNow = async () => { await flush(); await Drive.write(M.makeBackup(aw
 
 /* ---------- Buttons and keys ---------- */
 
-$('pick').onclick = () => { setPicking(!picking); tell({ type: 'pick', on: picking }); };
+$('pick').onclick = () => (picking ? stopPicking() : startPicking());
+$('site-pick').onchange = () => activate([...frames.values()].find((f) => f.host === $('site-pick').value));
+$('embedded-allow').onclick = async () => { // the request must come first, while the click still counts
+  if (await chrome.permissions.request({ origins: originsOf(info.embedded) })) startPicking();
+};
 $('undo').onclick = undo;
 $('redo').onclick = redo;
 $('enabled').onchange = () => { commit({ ...doc, enabled: $('enabled').checked }); };
@@ -430,7 +527,7 @@ $('drive-restore').onclick = guarded(async () => {
 });
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && picking) { setPicking(false); tell({ type: 'pick', on: false }); }
+  if (e.key === 'Escape' && picking) stopPicking();
   if (!(e.ctrlKey || e.metaKey) || e.target === $('custom') || !doc) return;
   const k = e.key.toLowerCase();
   if (k === 'z' || k === 'y') { e.preventDefault(); (k === 'y' || e.shiftKey ? redo : undo)(); }

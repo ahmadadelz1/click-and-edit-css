@@ -6,7 +6,7 @@ As Seen on Browser CSS has no server. The developer receives no data from you, a
 
 **What is stored.** Your style edits, with the addresses of the sites and pages they belong to, are stored in your browser on your computer.
 
-**Access to websites.** The extension can work on a page after you click its icon there. If you choose "Allow on this site", it also loads your saved edits each time you visit that site. It asks for each site separately, and you can stop it in the Backup tab. Page content is used only to show and apply styles and never leaves your computer.
+**Access to websites.** The extension can work on a page after you click its icon there. If you choose "Allow on this site", it also loads your saved edits each time you visit that site. A site shown inside another one is asked for in the same way before you can edit it. Each site is asked for separately, and you can stop it in the Backup tab. Page content is used only to show and apply styles and never leaves your computer.
 
 **Image links.** If you enter an image link as a background, your browser loads that image from its website, as it would for any page.
 

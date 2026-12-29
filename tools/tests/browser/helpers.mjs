@@ -1,6 +1,7 @@
 // Shared by the browser tests: a small website, real Chrome in a throwaway profile, and the panel.
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { launch } from '../../chrome.mjs';
 
@@ -13,12 +14,31 @@ const html = (title) => `<!doctype html><html lang="en"><head><title>${title}</t
 const css = '#title { color: rgb(0, 0, 255) !important; font-size: 30px } .lead { margin: 4px } body { font-family: sans-serif; padding: 20px }';
 const server = http.createServer((req, res) => {
   const isCss = req.url === '/s.css';
+  if (req.url.startsWith('/outer')) {
+    // Another site inside this one, the way Google Calendar shows Google Tasks, plus one of its own and an inline one.
+    const port = server.address().port;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`<!doctype html><title>Outer</title><h1 id="outer">Outer page</h1>
+      <iframe id="other" src="http://localhost:${port}/" width="600" height="300"></iframe>
+      <iframe id="own" src="/other" width="600" height="200"></iframe>
+      <iframe id="inline" srcdoc="<p id=hello>Inline</p>" width="300" height="80"></iframe>`);
+  }
   // The strictest policy a site is likely to have.
   res.writeHead(200, { 'Content-Type': isCss ? 'text/css' : 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'self'" });
   res.end(isCss ? css : html(req.url === '/other' ? 'Other page' : 'Home page'));
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 export const base = `http://127.0.0.1:${server.address().port}`;
+
+// Chrome's permission question cannot be answered by a script, so this copy has access granted in advance.
+export function grantedCopy(name, hosts) {
+  const dir = path.join(root, 'tools/tests/.granted', name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.cpSync(path.join(root, 'extension'), dir, { recursive: true });
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json')));
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: hosts.map((h) => `*://${h}/*`) }));
+  return dir;
+}
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(fn, what) {
@@ -31,6 +51,7 @@ export async function start(dir) {
   const worker = await (await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'))).worker();
   const id = new URL(worker.url()).host;
   const page = await browser.newPage();
+  await page.setViewport({ width: 900, height: 900 });
   await page.goto(base);
   return { browser, worker, id, page };
 }

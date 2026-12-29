@@ -2,18 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { root, base, wait, until, start, openPanel, style, pick, type, stop } from './helpers.mjs';
+import { root, grantedCopy, base, wait, until, start, openPanel, style, pick, type, stop } from './helpers.mjs';
 
 const work = path.join(root, 'tools/shots');
 fs.rmSync(work, { recursive: true, force: true });
 fs.mkdirSync(work, { recursive: true });
 
-// Chrome's permission question cannot be answered by a script, so one copy has access granted in advance.
-const granted = path.join(root, 'tools/tests/.granted');
-fs.rmSync(granted, { recursive: true, force: true });
-fs.cpSync(path.join(root, 'extension'), granted, { recursive: true });
-const manifest = JSON.parse(fs.readFileSync(path.join(granted, 'manifest.json')));
-fs.writeFileSync(path.join(granted, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['*://127.0.0.1/*'] }));
+const granted = grantedCopy('editing', ['127.0.0.1']);
 
 test('editing, saving and exporting', async (t) => {
   const s = await start(granted);

@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown at the bottom of the Backup tab.
 export const NEWS = [
+  { version: '0.2.0', items: [
+    'Pick inside pages that sit within another page, such as Google Tasks in Google Calendar. The panel asks for access to the inner site the first time.'
+  ] },
   { version: '0.1.0', items: [
     'Pick any element and change its text, colors, background, spacing, size, border, shadow and layout.',
     'Keep edits for one page or a whole site, switch them off and on, and undo or redo.',

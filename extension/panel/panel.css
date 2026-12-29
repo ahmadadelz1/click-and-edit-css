@@ -38,6 +38,8 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bot
 header .bar { margin-bottom: 10px; }
 #site { flex: 1; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .switch { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+#site-pick { flex: 1; min-width: 60px; font-weight: 600; }
+#embedded { margin: 10px 0 0; }
 #pick { flex: 1; }
 #pick[aria-pressed=true] { background: var(--bg); color: var(--accent); }
 .segments { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }

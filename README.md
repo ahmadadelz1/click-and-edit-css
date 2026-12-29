@@ -15,12 +15,13 @@ Removing the extension deletes your saved edits. Use **Backup > Save backup file
 
 - Pick any element and change its text, colors, background, spacing, size, border, shadow and layout, with a live preview
 - Apply a change to one element or to all that look like it, on one page or the whole site
+- Work inside embedded pages too, such as Google Tasks in Google Calendar. The browser asks for access to the inner site once
 - Undo, redo, hide, and switch all edits off and on
 - Load your edits on every visit, on the sites you allow
 - Add your own CSS, then copy or download everything as a `.css` file
 - Back up to a file, or to your own Google Drive once [sign-in is set up](web-store/SETUP-GOOGLE.md)
 
-Not in this version: screen sizes, hover states, dragging on the page, elements inside frames (`iframe`) or web components, and AI editing.
+Not in this version: screen sizes, hover states, dragging on the page, elements inside web components, and AI editing.
 
 ## Permissions
 
@@ -30,7 +31,7 @@ Not in this version: screen sizes, hover states, dragging on the page, elements 
 | `sidePanel` | Shows the editor beside the page |
 | `storage`, `unlimitedStorage` | Saves your edits in the browser |
 | `identity`, `alarms` | Google sign-in and automatic Drive backup, only if you sign in |
-| Websites (optional) | Asked one site at a time, to load your edits on every visit |
+| Websites (optional) | Asked one site at a time, to load your edits on every visit or to edit a site embedded in another |
 
 See [PRIVACY.md](web-store/PRIVACY.md).
 

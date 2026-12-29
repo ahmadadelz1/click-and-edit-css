@@ -18,7 +18,7 @@ Removing the extension deletes your saved edits. Use **Backup > Save backup file
 - Undo, redo, hide, and switch all edits off and on
 - Load your edits on every visit, on the sites you allow
 - Add your own CSS, then copy or download everything as a `.css` file
-- Back up to a file, or to your own Google Drive once [sign-in is set up](docs/SETUP-GOOGLE.md)
+- Back up to a file, or to your own Google Drive once [sign-in is set up](web-store/SETUP-GOOGLE.md)
 
 Not in this version: screen sizes, hover states, dragging on the page, elements inside frames (`iframe`) or web components, and AI editing.
 
@@ -32,21 +32,26 @@ Not in this version: screen sizes, hover states, dragging on the page, elements 
 | `identity`, `alarms` | Google sign-in and automatic Drive backup, only if you sign in |
 | Websites (optional) | Asked one site at a time, to load your edits on every visit |
 
-See [PRIVACY.md](PRIVACY.md).
+See [PRIVACY.md](web-store/PRIVACY.md).
 
 ## Develop
 
 There is no build step. After changing a file, click the reload arrow on the extension's card.
 
 ```sh
+cd tools
 npm install
 npm test               # the logic, without a browser
 npm run test:browser   # real Chrome with the extension loaded; CH=path picks another browser
-npm run package        # versioned zips in dist/
+npm run release        # makes the zips and moves earlier ones to "old versions"
 ```
 
 | Where | What |
 |---|---|
+| `extension/` | The extension itself. The browser loads this folder |
+| `web-store/` | Privacy policy, Google setup and the zip to upload |
+| `tools/` | Tests, icons and the release script |
+| `old versions/` | Earlier zips, kept on the computer only |
 | `extension/shared/model.js` | The saved-edits format, CSS output and backup files |
 | `extension/content/page.js` | Runs in the page: applies the CSS, picks elements, builds selectors |
 | `extension/panel/` | The side panel. New properties go in `fields.js` |

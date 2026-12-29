@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
-import { launch } from '../../tools/chrome.mjs';
+import { launch } from '../../chrome.mjs';
 
-export const root = path.resolve(import.meta.dirname, '../..');
+export const root = path.resolve(import.meta.dirname, '../../..');
 
 const arabic = 'هذا عنوان طويل جدًا باللغة العربية لاختبار ظهور النص بالكامل داخل اللوحة دون أن يخرج عن حدودها';
 const html = (title) => `<!doctype html><html lang="en"><head><title>${title}</title><link rel="stylesheet" href="/s.css"></head><body>

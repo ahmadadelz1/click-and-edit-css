@@ -38,8 +38,8 @@ globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
   return reply({ files: files.filter((f) => !!f.mimeType === wantFolder) });
 };
 
-await import('../extension/shared/config.js');
-await import('../extension/shared/drive.js');
+await import('../../extension/shared/config.js');
+await import('../../extension/shared/drive.js');
 const Drive = globalThis.AsobDrive;
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 test.beforeEach(async () => {

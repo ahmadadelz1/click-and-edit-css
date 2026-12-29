@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../extension/shared/model.js';
+import '../../extension/shared/model.js';
 const M = globalThis.AsobModel;
 const page = { scope: 'page', path: '/a', selector: 'h1' }, site = { scope: 'site', selector: 'h1' };
 

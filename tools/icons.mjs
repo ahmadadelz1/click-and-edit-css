@@ -11,6 +11,6 @@ const page = await browser.newPage();
 for (const size of [16, 32, 48, 128]) {
   await page.setViewport({ width: size, height: size });
   await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`);
-  await page.screenshot({ path: `extension/icons/${size}.png`, omitBackground: true });
+  await page.screenshot({ path: `${import.meta.dirname}/../extension/icons/${size}.png`, omitBackground: true });
 }
 await browser.close();

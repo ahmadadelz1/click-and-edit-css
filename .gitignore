@@ -1,7 +1,8 @@
 node_modules/
-dist/
-shots/
-tests/.granted/
+old versions/
+*.zip
+tools/shots/
+tools/tests/.granted/
 *.pem
 *.crx
 as-seen-on-browser-css-backup-*.json

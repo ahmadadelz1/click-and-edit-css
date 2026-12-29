@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>As Seen on Browser CSS</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div id="offline" class="message" hidden>
+    <h1 id="offline-title"></h1>
+    <p id="offline-text"></p>
+  </div>
+
+  <div id="app" hidden>
+    <header>
+      <div class="bar">
+        <strong id="site"></strong>
+        <button id="undo" class="icon" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 16 16"><path d="M6 3 2.5 6.5 6 10M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6"/></svg></button>
+        <button id="redo" class="icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 16 16"><path d="m10 3 3.5 3.5L10 10M13 6.5H6.5a3.5 3.5 0 0 0 0 7H10"/></svg></button>
+        <label class="switch" title="Turn your edits on this site on or off"><input type="checkbox" id="enabled" role="switch"><span>Edits on</span></label>
+      </div>
+      <div class="bar">
+        <button id="pick" class="primary" aria-pressed="false">Pick an element</button>
+        <div class="segments" role="radiogroup" aria-label="Where edits apply">
+          <label><input type="radio" name="scope" value="page" checked><span>This page</span></label>
+          <label><input type="radio" name="scope" value="site"><span>Whole site</span></label>
+        </div>
+      </div>
+      <div id="keep" class="note" hidden>
+        <span>Your edits are saved. To see them each time you visit, allow this extension on this site.</span>
+        <button id="keep-allow">Allow on this site</button>
+      </div>
+      <nav role="tablist">
+        <button role="tab" id="tab-style" aria-controls="style" aria-selected="true">Style</button>
+        <button role="tab" id="tab-changes" aria-controls="changes" aria-selected="false" tabindex="-1">Changes</button>
+        <button role="tab" id="tab-code" aria-controls="code" aria-selected="false" tabindex="-1">CSS</button>
+        <button role="tab" id="tab-backup" aria-controls="backup" aria-selected="false" tabindex="-1">Backup</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="style" role="tabpanel" aria-labelledby="tab-style">
+        <div id="empty" class="message">
+          <h1>Pick something to restyle</h1>
+          <p>Choose <b>Pick an element</b>, then click any text, button or box on the page.</p>
+        </div>
+        <div id="editor" hidden>
+          <div id="target">
+            <div class="bar">
+              <button id="up" class="icon" title="Select the box around this" aria-label="Select the box around this"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button>
+              <button id="down" class="icon" title="Select the first thing inside" aria-label="Select the first thing inside"><svg viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>
+              <div id="what"><b id="what-label"></b> <span id="what-text" dir="auto"></span></div>
+              <button id="hide">Hide</button>
+            </div>
+            <label class="row"><span>Change</span><select id="reach"></select></label>
+          </div>
+          <div id="fields"></div>
+        </div>
+      </section>
+
+      <section id="changes" role="tabpanel" aria-labelledby="tab-changes" hidden>
+        <div id="change-list"></div>
+        <button id="clear" class="danger" hidden>Remove all edits on this site</button>
+      </section>
+
+      <section id="code" role="tabpanel" aria-labelledby="tab-code" hidden>
+        <h2>CSS from your edits</h2>
+        <pre id="output" tabindex="0"></pre>
+        <label class="check"><input type="checkbox" id="important" checked> Add <code>!important</code> so it overrides the site's own CSS</label>
+        <div class="bar"><button id="copy" class="primary">Copy CSS</button><button id="download">Download .css file</button></div>
+        <h2><label for="custom">Your own CSS for <span id="custom-scope"></span></label></h2>
+        <textarea id="custom" spellcheck="false" rows="10" placeholder=".button { border-radius: 8px; }"></textarea>
+        <p class="hint">Runs as you type and is included when you copy or download.</p>
+      </section>
+
+      <section id="backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
+        <p id="saved-count"></p>
+        <h2>Backup file</h2>
+        <div class="bar"><button id="export">Save backup file</button><button id="import">Restore from file</button></div>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+        <h2>Google Drive</h2>
+        <p class="hint" id="drive-about"></p>
+        <div id="drive-out" class="bar"><button id="drive-in">Sign in with Google</button></div>
+        <div id="drive-on" hidden>
+          <div class="bar"><button id="drive-backup" class="primary">Back up now</button><button id="drive-restore">Restore newest backup</button><button id="drive-signout">Sign out</button></div>
+          <p id="drive-status" class="hint"></p>
+        </div>
+        <div id="access" hidden>
+          <h2>Access to this site</h2>
+          <p class="hint">Your edits load each time you visit.</p>
+          <button id="keep-stop">Stop loading them on this site</button>
+        </div>
+        <h2>What's new</h2>
+        <div id="news"></div>
+      </section>
+    </main>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <dialog id="ask">
+    <p id="ask-text"></p>
+    <form method="dialog" class="bar"><button id="ask-no" value="no">Cancel</button><button id="ask-yes" value="yes" class="primary"></button></form>
+  </dialog>
+  <datalist id="fonts"></datalist>
+  <script src="../shared/config.js"></script>
+  <script src="../shared/model.js"></script>
+  <script src="../shared/drive.js"></script>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

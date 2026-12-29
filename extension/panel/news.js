@@ -1,0 +1,8 @@
+// What changed in each version, newest first. Shown at the bottom of the Backup tab.
+export const NEWS = [
+  { version: '0.1.0', items: [
+    'Pick any element and change its text, colors, background, spacing, size, border, shadow and layout.',
+    'Keep edits for one page or a whole site, switch them off and on, and undo or redo.',
+    'Copy or download the CSS, add your own, and back everything up to a file.'
+  ] }
+];

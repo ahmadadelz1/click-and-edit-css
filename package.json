@@ -1,0 +1,16 @@
+{
+  "name": "as-seen-on-browser-css",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Click any part of a web page, restyle it, and keep the CSS.",
+  "scripts": {
+    "test": "node --test tests/model.test.mjs tests/drive.test.mjs",
+    "test:browser": "node --test tests/browser/editing.test.mjs tests/browser/toolbar.test.mjs",
+    "package": "node tools/package.mjs",
+    "icons": "node tools/icons.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

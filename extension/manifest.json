@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "As Seen on Browser CSS",
-  "short_name": "As Seen CSS",
-  "version": "0.2.0",
+  "name": "Click & Edit CSS",
+  "short_name": "Click & Edit",
+  "version": "0.3.0",
   "description": "Click any part of a web page, restyle it without writing code, and keep or export the CSS.",
   "minimum_chrome_version": "119",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmeNkPxqUL0P7GvlnTZ4vswvW3YN2wzUDZ4RlJNC6t99kzFLSd3gXI5Cmv/iicRHKkz9SXrJcU11wCdrZUvzZ5Mfbn7BCpxXqGCCCYL5l5trFr6L/XxnA8wvbuhjPs9K0I/gK9MqTohrbKF/dYYBtux4s3bgHIhKAw1JX2GnakUAQIK5+459UVXyVa6+26mhrCOoAPagDRRmXrp83CQt2MQuTdai7405d0wY/Vrzoglb4PJ1q8ah64gpvbofoBpdvMmGSjiuLf+tUHhjWsYT6irkU4f3G+1XtC/EAdOCxs6FsXN3MbzJr83wE70ZQNbtcFeG+PtaNg0+R3oKsC15G5QIDAQAB",

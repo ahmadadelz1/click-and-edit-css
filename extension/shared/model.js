@@ -129,14 +129,15 @@
 
   const docsIn = (stored) => Object.entries(stored).filter(([k]) => k.startsWith(PREFIX)).map(([, doc]) => doc);
   const makeBackup = (docs) => JSON.stringify({
-    app: 'as-seen-on-browser-css', format: 1, savedAt: new Date().toISOString(), sites: docs
+    app: 'click-and-edit-css', format: 1, savedAt: new Date().toISOString(), sites: docs
   }, null, 2);
 
   // Returns the site documents in a backup, or throws with a message fit to show.
   function readBackup(text) {
     let data;
     try { data = JSON.parse(text); } catch { throw new Error('That file is not a backup: it is not valid JSON.'); }
-    if (data?.app !== 'as-seen-on-browser-css' || !Array.isArray(data.sites)) {
+    // The second name is what the extension was called up to 0.2.0.
+    if (!['click-and-edit-css', 'as-seen-on-browser-css'].includes(data?.app) || !Array.isArray(data.sites)) {
       throw new Error('That file is not a backup made by this extension.');
     }
     if (data.format !== 1) throw new Error('That backup was made by a newer version. Update the extension first.');
@@ -169,7 +170,7 @@
   const formatShadow = (s, isText) =>
     `${s.x}px ${s.y}px ${Math.max(0, s.blur)}px ${isText ? '' : `${s.spread}px `}${s.color}${s.inset && !isText ? ' inset' : ''}`;
 
-  globalThis.AsobModel = {
+  globalThis.CceModel = {
     PREFIX, key, emptyDoc, cleanValue, isContained, findRule, applyProps, removeRule, setCustom, getCustom,
     ruleCss, rulesFor, toCss, customCss, hasEdits, normalizeDoc, docsIn, makeBackup, readBackup, parseShadow, formatShadow
   };

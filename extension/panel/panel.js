@@ -2,7 +2,7 @@ import { SECTIONS, PROPS } from './fields.js';
 import { NEWS } from './news.js';
 import { buildControl, h } from './controls.js';
 
-const M = AsobModel, Drive = AsobDrive;
+const M = CceModel, Drive = CceDrive;
 const $ = (id) => document.getElementById(id);
 const tabId = Number(new URLSearchParams(location.search).get('tab'));
 
@@ -122,7 +122,7 @@ function showOffline(e) {
   $('offline-title').textContent = never ? 'This page can’t be edited' : 'Start editing this page';
   $('offline-text').textContent = never
     ? 'Browsers keep extensions out of their own pages and the extension store. Open any other website.'
-    : 'Click the As Seen on Browser CSS icon in the toolbar again. The browser asks for that click each time you move to a new site.';
+    : 'Press the Click & Edit CSS icon in the toolbar again. The browser asks for that click each time you move to a new site.';
   $('app').hidden = true;
   $('offline').hidden = false;
 }
@@ -509,7 +509,7 @@ $('export').onclick = guarded(async () => {
   await flush();
   const docs = await allDocs();
   if (!docs.length) return toast('There are no edits to back up yet.');
-  saveFile(`as-seen-on-browser-css-backup-${new Date().toLocaleDateString('en-CA')}.json`, M.makeBackup(docs), 'application/json');
+  saveFile(`click-and-edit-css-backup-${new Date().toLocaleDateString('en-CA')}.json`, M.makeBackup(docs), 'application/json');
 });
 $('import').onclick = () => $('import-file').click();
 $('import-file').onchange = async () => {

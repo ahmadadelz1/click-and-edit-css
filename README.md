@@ -1,4 +1,4 @@
-# As Seen on Browser CSS
+# Click & Edit CSS
 
 Click any part of a web page, restyle it without writing code, and keep or export the CSS. For Chrome and Edge. No server, no account, no ads, no tracking.
 

@@ -2,7 +2,7 @@
 
 Google requires every app to be registered by its owner. It is free.
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/projectcreate) and create a project named `As Seen on Browser CSS`. Keep it separate from other extensions, because people see this name when they sign in.
+1. Open the [Google Cloud console](https://console.cloud.google.com/projectcreate) and create a project named `Click & Edit CSS`. Keep it separate from other extensions, because people see this name when they sign in.
 2. Open the [Google Drive API page](https://console.cloud.google.com/apis/library/drive.googleapis.com) and click **Enable**.
 3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and click **Get started**. Enter the app name and your email, and choose **External**.
 4. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive.file`. It lets the extension see only the files it creates.

@@ -40,7 +40,7 @@ globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
 
 await import('../../extension/shared/config.js');
 await import('../../extension/shared/drive.js');
-const Drive = globalThis.AsobDrive;
+const Drive = globalThis.CceDrive;
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 test.beforeEach(async () => {
   files = []; flows = []; rejectOnce = false; granted = SCOPE;
@@ -70,8 +70,8 @@ test('keeps 30 files from this computer and leaves other computers alone', async
   await Drive.write('{}');
   const { device } = await Drive.account(), dir = files.find((f) => f.mimeType).id;
   files = files.filter((f) => f.mimeType);
-  for (let i = 0; i < 33; i++) files.push({ id: `m${i}`, name: `as-seen-on-browser-css-backup-2020-01-${i}-${device}.json`, parents: [dir] });
-  files.push({ id: 'other', name: 'as-seen-on-browser-css-backup-2020-01-01-zzz.json', parents: [dir] });
+  for (let i = 0; i < 33; i++) files.push({ id: `m${i}`, name: `click-and-edit-css-backup-2020-01-${i}-${device}.json`, parents: [dir] });
+  files.push({ id: 'other', name: 'click-and-edit-css-backup-2020-01-01-zzz.json', parents: [dir] });
   await Drive.write('{}');
   assert.ok(files.some((f) => f.id === 'other'));
   assert.equal(files.filter((f) => f.name.endsWith(`-${device}.json`)).length, 30);

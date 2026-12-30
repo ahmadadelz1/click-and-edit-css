@@ -2,7 +2,7 @@
    `change(props)` is called with CSS values; '' means "go back to the site's own style". */
 import { FONTS, SIDES } from './fields.js';
 
-const { cleanValue, parseShadow, formatShadow } = AsobModel;
+const { cleanValue, parseShadow, formatShadow } = CceModel;
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);

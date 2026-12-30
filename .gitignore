@@ -5,4 +5,5 @@ tools/shots/
 tools/tests/.granted/
 *.pem
 *.crx
+click-and-edit-css-backup-*.json
 as-seen-on-browser-css-backup-*.json

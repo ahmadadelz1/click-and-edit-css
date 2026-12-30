@@ -1,5 +1,5 @@
 /* Makes the two zips for the version in extension/manifest.json, and moves earlier ones to "old versions".
-   as-seen-on-browser-css-X.zip: to unzip and load by hand. It keeps "key", which fixes the extension's ID.
+   click-and-edit-css-X.zip: to unzip and load by hand. It keeps "key", which fixes the extension's ID.
    web-store/UPLOAD-THIS-X.zip:  for the Chrome Web Store, which gives out its own ID and refuses "key". */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +17,7 @@ function make(folder, prefix, content) {
       fs.renameSync(path.join(folder, file), path.join(old, file));
     }
   }
-  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'asob-'));
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'cce-'));
   fs.cpSync(path.join(root, 'extension'), stage, { recursive: true });
   fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(content, null, 2));
   fs.rmSync(zip, { force: true });
@@ -28,5 +28,5 @@ function make(folder, prefix, content) {
   fs.rmSync(stage, { recursive: true, force: true });
   console.log(path.relative(root, zip));
 }
-make(root, 'as-seen-on-browser-css-', { ...manifest, key });
+make(root, 'click-and-edit-css-', { ...manifest, key });
 make(store, 'UPLOAD-THIS-', manifest);

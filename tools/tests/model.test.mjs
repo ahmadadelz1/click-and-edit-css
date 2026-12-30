@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../extension/shared/model.js';
-const M = globalThis.AsobModel;
+const M = globalThis.CceModel;
 const page = { scope: 'page', path: '/a', selector: 'h1' }, site = { scope: 'site', selector: 'h1' };
 
 test('edits add, change and remove, without touching the old document', () => {
@@ -35,7 +35,7 @@ test('a backup comes back the same', () => {
 test('a damaged or hostile backup is refused or cleaned', () => {
   assert.throws(() => M.readBackup('nope'), /not a backup/);
   assert.throws(() => M.readBackup('{"sites":[]}'), /not a backup/);
-  const wrap = (...sites) => JSON.stringify({ app: 'as-seen-on-browser-css', format: 1, sites });
+  const wrap = (...sites) => JSON.stringify({ app: 'click-and-edit-css', format: 1, sites });
   assert.deepEqual(M.readBackup(wrap(null, {}, { host: 'a b' }, { host: 'x.com/evil' })), []);
   const [d] = M.readBackup(wrap({ host: 'x.com', rules: [null, { scope: 'site', selector: 'a{} b', props: { color: 'red' } },
     { scope: 'page', selector: 'p', props: { color: 'red' } }, { scope: 'site', selector: 'p', props: { 'co lor': 'x', color: 'red;}', width: 5, top: '1px' } }] }));
@@ -48,4 +48,9 @@ test('shadows are read and written', () => {
   assert.deepEqual(s, { x: 1, y: 2, blur: 3, spread: 4, color: 'rgba(0, 0, 0, 0.2)', inset: true });
   assert.equal(M.formatShadow(s, false), '1px 2px 3px 4px rgba(0, 0, 0, 0.2) inset');
   assert.equal(M.parseShadow('2px 3px red').color, 'red');
+});
+
+test('a backup made under the old name still restores', () => {
+  const text = JSON.stringify({ app: 'as-seen-on-browser-css', format: 1, sites: [] });
+  assert.deepEqual(M.readBackup(text), []);
 });

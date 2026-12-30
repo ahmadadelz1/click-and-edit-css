@@ -5,12 +5,12 @@
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const API = 'https://www.googleapis.com/drive/v3';
   const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
-  const FOLDER = 'As Seen on Browser CSS';
-  const NAME = 'as-seen-on-browser-css-backup-';
+  const FOLDER = 'Click & Edit CSS';
+  const NAME = 'click-and-edit-css-backup-';
   const KEEP = 30;
   const STATE = 'google'; // storage key: { email, device, folder, lastBackupAt, error }
 
-  const isConfigured = () => !!AsobConfig.GOOGLE_CLIENT_ID;
+  const isConfigured = () => !!CceConfig.GOOGLE_CLIENT_ID;
   const account = async () => (await chrome.storage.local.get(STATE))[STATE] || null;
   // Only while signed in, so that a backup finishing late cannot undo a sign-out.
   const update = async (patch) => {
@@ -24,7 +24,7 @@
     if (email && gtoken && gtoken.until > Date.now() + 60000) return gtoken.value;
     const state = crypto.randomUUID();
     const query = new URLSearchParams({
-      client_id: AsobConfig.GOOGLE_CLIENT_ID, response_type: 'token',
+      client_id: CceConfig.GOOGLE_CLIENT_ID, response_type: 'token',
       redirect_uri: chrome.identity.getRedirectURL(), scope: SCOPE, state
     });
     if (email) query.set('login_hint', email);
@@ -116,5 +116,5 @@
     return file ? { when: Date.parse(file.modifiedTime), text: await (await call(`${API}/files/${file.id}?alt=media`)).text() } : null;
   }
 
-  globalThis.AsobDrive = { STATE, isConfigured, account, update, signIn, signOut, write, newest };
+  globalThis.CceDrive = { STATE, isConfigured, account, update, signIn, signOut, write, newest };
 })();

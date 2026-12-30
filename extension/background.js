@@ -34,16 +34,16 @@ chrome.permissions.onRemoved.addListener(syncKeepScript);
 
 // Google Drive backup: one upload about a minute after an edit, while signed in.
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== 'local' || !Object.keys(changes).some((k) => k.startsWith(AsobModel.PREFIX))) return;
-  if (!AsobDrive.isConfigured() || !(await AsobDrive.account())) return;
+  if (area !== 'local' || !Object.keys(changes).some((k) => k.startsWith(CceModel.PREFIX))) return;
+  if (!CceDrive.isConfigured() || !(await CceDrive.account())) return;
   if (!(await chrome.alarms.get(ALARM))) chrome.alarms.create(ALARM, { delayInMinutes: 1 });
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name !== ALARM || !(await AsobDrive.account())) return;
+  if (alarm.name !== ALARM || !(await CceDrive.account())) return;
   try {
-    await AsobDrive.write(AsobModel.makeBackup(AsobModel.docsIn(await chrome.storage.local.get(null))));
+    await CceDrive.write(CceModel.makeBackup(CceModel.docsIn(await chrome.storage.local.get(null))));
   } catch (e) {
-    await AsobDrive.update({ error: `The last automatic backup did not go through. ${e.message}` });
+    await CceDrive.update({ error: `The last automatic backup did not go through. ${e.message}` });
   }
 });

@@ -96,7 +96,7 @@ test('editing, saving and exporting', async (t) => {
     await until(async () => await style(page, '#title', 'color') === 'rgb(255, 0, 0)', 'edits on');
     await wait(400);
 
-    const backup = await p.evaluate(async () => AsobModel.makeBackup(AsobModel.docsIn(await chrome.storage.local.get(null))));
+    const backup = await p.evaluate(async () => CceModel.makeBackup(CceModel.docsIn(await chrome.storage.local.get(null))));
     fs.writeFileSync(path.join(work, 'backup.json'), backup);
     await p.click('#tab-changes');
     await wait(300);

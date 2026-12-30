@@ -1,5 +1,8 @@
 // What changed in each version, newest first. Shown at the bottom of the Backup tab.
 export const NEWS = [
+  { version: '0.3.0', items: [
+    'New name: Click & Edit CSS. Your saved edits and older backup files still work.'
+  ] },
   { version: '0.2.0', items: [
     'Pick inside pages that sit within another page, such as Google Tasks in Google Calendar. The panel asks for access to the inner site the first time.'
   ] },

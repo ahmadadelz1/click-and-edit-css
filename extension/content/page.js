@@ -1,10 +1,11 @@
 /* Runs inside the page, and inside each embedded page (iframe) the extension may reach: applies the saved CSS, and lets the panel pick and inspect elements.
    It is injected both by a click on the toolbar icon and, on allowed sites, at the start of each page load. */
 (() => {
-  if (globalThis.__asob?.alive()) return;
-  globalThis.__asob?.destroy(); // left over from before the extension was reloaded
+  if (globalThis.__cce?.alive()) return;
+  globalThis.__cce?.destroy(); // left over from before the extension was reloaded
+  globalThis.__asob?.destroy(); // the same, from 0.2.0 and earlier
 
-  const M = AsobModel;
+  const M = CceModel;
   const life = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, { ...options, signal: life.signal });
 
@@ -19,7 +20,7 @@
   // The user's own CSS gets its own element, so a mistake in it cannot break the visual edits.
   const styles = ['edits', 'custom'].map((name) => {
     const el = document.createElement('style');
-    el.dataset.asSeenOnBrowser = name;
+    el.dataset.clickEditCss = name;
     return el;
   });
 
@@ -146,7 +147,7 @@
      The others get a clear shield while picking, so that at least the frame itself can be picked. */
   const reached = new Map(); // window of an embedded page -> the pick it answered
   let pickId = '';
-  on(window, 'message', (e) => { if (e.source && typeof e.data?.asSeenPick === 'string') reached.set(e.source, e.data.asSeenPick); });
+  on(window, 'message', (e) => { if (e.source && typeof e.data?.clickEditPick === 'string') reached.set(e.source, e.data.clickEditPick); });
   const isReached = (frame) => !!pickId && reached.get(frame.contentWindow) === pickId;
   function drawShields() {
     const frames = picking ? [...document.querySelectorAll('iframe, frame')].filter((f) => !isReached(f)) : [];
@@ -246,7 +247,7 @@
     pick: (m) => {
       if (m.on) {
         pickId = m.id;
-        if (window !== window.parent) window.parent.postMessage({ asSeenPick: m.id }, '*');
+        if (window !== window.parent) window.parent.postMessage({ clickEditPick: m.id }, '*');
       }
       setPicking(m.on);
     },
@@ -283,7 +284,7 @@
   chrome.runtime.onConnect.addListener(onConnect);
   chrome.runtime.sendMessage({ type: 'ready' }).catch(() => {}); // an open panel will want to know
 
-  globalThis.__asob = {
+  globalThis.__cce = {
     alive: () => { try { return !!chrome.runtime?.id && !life.signal.aborted; } catch { return false; } },
     destroy: () => {
       life.abort();

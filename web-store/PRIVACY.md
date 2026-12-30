@@ -2,7 +2,7 @@
 
 Last updated: 29 December 2026
 
-As Seen on Browser CSS has no server. The developer receives no data from you, and the extension has no ads, analytics or tracking.
+Click & Edit CSS has no server. The developer receives no data from you, and the extension has no ads, analytics or tracking.
 
 **What is stored.** Your style edits, with the addresses of the sites and pages they belong to, are stored in your browser on your computer.
 
@@ -16,4 +16,4 @@ The use of information received from Google APIs will adhere to the [Chrome Web 
 
 **Deleting your data.** Removing the extension deletes everything it stored in the browser.
 
-**Questions.** [Open an issue](https://github.com/ahmadadelz1/as-seen-on-browser-css/issues) in the project repository.
+**Questions.** [Open an issue](https://github.com/ahmadadelz1/click-and-edit-css/issues) in the project repository.

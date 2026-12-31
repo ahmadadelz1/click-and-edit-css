@@ -1,5 +1,9 @@
 // What changed in each version, newest first. Shown at the bottom of the Backup tab.
 export const NEWS = [
+  { version: '0.4.0', items: [
+    'Page structure: see where the picked element sits, unfold what is inside it, and select any part from the list.',
+    'The CSS now has a comment above each rule saying which element it changed, what changed and what it was before.'
+  ] },
   { version: '0.3.0', items: [
     'New name: Click & Edit CSS. Your saved edits and older backup files still work.'
   ] },

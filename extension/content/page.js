@@ -137,6 +137,42 @@
 
   const label = (el) => el.localName + (el.id && !madeUp(el.id) ? `#${el.id}` : goodClasses(el)[0] ? `.${goodClasses(el)[0]}` : '');
 
+  const KINDS = {
+    a: 'Link', button: 'Button', p: 'Paragraph', img: 'Image', input: 'Field', textarea: 'Text box', select: 'List box', label: 'Label',
+    ul: 'List', ol: 'List', li: 'List item', nav: 'Menu', header: 'Header', footer: 'Footer', main: 'Main area', aside: 'Side area',
+    section: 'Section', article: 'Article', form: 'Form', table: 'Table', tr: 'Table row', td: 'Table cell', th: 'Table heading',
+    svg: 'Icon', video: 'Video', iframe: 'Embedded page', span: 'Text', body: 'Page', html: 'Page', div: 'Box'
+  };
+  const kindOf = (el) => (/^h[1-6]$/.test(el.localName) ? 'Heading' : KINDS[el.localName] || el.localName);
+  const wordsIn = (el) => (el === document.body || el === document.documentElement ? '' :
+    (el.innerText || el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 40));
+  const nameOf = (el) => {
+    const text = wordsIn(el);
+    return text ? `${kindOf(el)} "${text}"` : `${kindOf(el)} (${label(el)})`;
+  };
+
+  /* Places in the page are numbered from <body> down: [2, 0] is the first thing inside its third child. */
+  const childrenOf = (el) => [...el.children].filter((c) => !/^(script|style|template|noscript|link|meta)$/.test(c.localName) && c !== host);
+  const elementOn = (path) => path.reduce((el, i) => el && childrenOf(el)[i], document.body);
+  function pathOf(el) {
+    const path = [];
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      const i = node.parentElement ? childrenOf(node.parentElement).indexOf(node) : -1;
+      if (i < 0) return null;
+      path.unshift(i);
+    }
+    return el && document.body?.contains(el) ? path : null;
+  }
+  function outline(el, path, open) {
+    const kids = childrenOf(el);
+    return {
+      path, kind: kindOf(el), hint: wordsIn(el) || (el === document.body ? '' : label(el)), kids: kids.length,
+      chosen: el === chosen,
+      children: open.has(path.join('.')) ? kids.slice(0, 200).map((c, i) => outline(c, [...path, i], open)) : null
+    };
+  }
+
   function place(box, el) {
     const r = el?.isConnected ? el.getBoundingClientRect() : null;
     if (!r || (!r.width && !r.height)) { box.style.display = 'none'; return null; }
@@ -201,6 +237,8 @@
     for (let el = chosen; el; el = el.parentElement) parents.unshift(label(el));
     return {
       label: label(chosen),
+      name: nameOf(chosen),
+      path: pathOf(chosen),
       text: (chosen.innerText || chosen.alt || '').trim().slice(0, 60),
       parents,
       hasChild: !!chosen.firstElementChild,
@@ -262,6 +300,13 @@
       let el = null;
       try { el = document.querySelector(m.selector); } catch { /* not a valid selector here */ }
       if (el) { choose(el); el.scrollIntoView({ block: 'nearest' }); }
+      return { found: !!el };
+    },
+    tree: (m) => (document.body ? outline(document.body, [], new Set(m.open)) : null),
+    peek: (m) => { hovered = m.path ? elementOn(m.path) || null : null; refreshOverlay(); },
+    select: (m) => {
+      const el = elementOn(m.path);
+      if (el) { hovered = null; choose(el); el.scrollIntoView({ block: 'nearest' }); }
       return { found: !!el };
     },
     release: () => { chosen = null; hovered = null; refreshOverlay(); }

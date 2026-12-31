@@ -118,3 +118,16 @@ details[open]::details-content { block-size: auto; }
 main > section:not([hidden]) { animation: glide .2s ease; }
 @keyframes glide { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { *, ::details-content { animation: none !important; transition: none !important; } }
+
+#structure > summary { padding: 8px 0; }
+#tree { position: relative; max-height: 220px; overflow: auto; margin-bottom: 6px; font-size: 12px; }
+.leaves { margin-inline-start: 9px; padding-inline-start: 5px; border-inline-start: 1px solid var(--line); }
+.twig { display: flex; align-items: center; }
+.twig button { border: 0; background: none; min-height: 24px; padding: 2px 4px; }
+.twig .fold { width: 20px; flex: none; color: var(--muted); padding: 0; }
+.twig .fold:disabled { opacity: 0; }
+.twig .node { flex: 1; min-width: 0; display: flex; gap: 6px; text-align: start; border-radius: 5px; }
+.twig .node span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.twig .node:hover { background: var(--raised); }
+.twig .node.current { background: var(--accent); color: var(--on-accent); }
+.twig .node.current span { color: inherit; }

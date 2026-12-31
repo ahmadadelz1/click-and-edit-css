@@ -26,11 +26,13 @@ const tellFrame = (frameId, message) => { askFrame(frameId, message).catch(() =>
 const tell = (message) => tellFrame(page.id, message);
 const tellAll = (message, test = () => true) => { for (const f of frames.values()) if (test(f)) tellFrame(f.id, message); };
 
-const attaching = new Set();
-async function attach(id) {
-  if (frames.has(id) || attaching.has(id)) return;
-  attaching.add(id);
-  try {
+const attaching = new Map(); // frame id -> the attempt under way, so that a second caller waits for it
+function attach(id) {
+  if (frames.has(id)) return Promise.resolve();
+  if (!attaching.has(id)) attaching.set(id, join(id).finally(() => attaching.delete(id)));
+  return attaching.get(id);
+}
+async function join(id) {
     const hello = await askFrame(id, { type: 'hello', props: PROPS });
     if (!hello.host) throw new Error('unsupported');
     const key = M.key(hello.host);
@@ -57,10 +59,7 @@ async function attach(id) {
     frames.set(id, frame);
     tellFrame(id, { type: 'preview', doc: page?.host === frame.host ? doc : sites.get(frame.host).doc });
     if (picking) tellFrame(id, { type: 'pick', on: true, id: pickId });
-    renderSites();
-  } finally {
-    attaching.delete(id);
-  }
+  renderSites();
 }
 
 async function inject() {
@@ -76,9 +75,11 @@ async function discover() {
   await Promise.allSettled(ids.map(attach));
 }
 
-let connecting = false, offlineTimer = 0;
+let connecting = false, askedAgain = false, offlineTimer = 0;
 async function connect() {
-  if (frames.has(0) || connecting) return;
+  if (frames.has(0)) return;
+  // The page may finish loading while an earlier attempt is still failing, so that request is not dropped.
+  if (connecting) { askedAgain = true; return; }
   connecting = true;
   try {
     const ids = await inject();
@@ -95,6 +96,7 @@ async function connect() {
     offlineTimer = setTimeout(() => showOffline(e), 500);
   } finally {
     connecting = false;
+    if (askedAgain) { askedAgain = false; connect(); }
   }
 }
 
@@ -109,6 +111,7 @@ function activate(frame) {
     sites.delete(frame.host);
     lastEdit = { key: '', at: 0 };
   }
+  if (page !== frame) opened.clear();
   page = frame;
   info = null;
   tellAll({ type: 'release' }, (f) => f !== frame);
@@ -142,12 +145,56 @@ function fromPage(frame, m) {
     selector = info?.candidates[0].selector || '';
     showTab('style');
     renderEditor(true);
+    openTo(info?.path);
   }
+}
+
+/* ---------- Page structure ---------- */
+
+const opened = new Set(); // places shown unfolded, as "2.0"; '' is the page itself
+function openTo(path) {
+  if (path) for (let i = 0; i < path.length; i++) opened.add(path.slice(0, i).join('.'));
+  loadTree(true);
+}
+async function loadTree(reveal = false) {
+  const root = await ask({ type: 'tree', open: [...opened] }).catch(() => null);
+  const box = $('tree'), at = box.scrollTop;
+  box.replaceChildren(...(root ? [branch(root)] : []));
+  box.scrollTop = at;
+  if (!reveal) return;
+  const row = box.querySelector('.current');
+  // Scrolls the list only, never the whole panel.
+  if (row && (row.offsetTop < box.scrollTop || row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight)) {
+    box.scrollTop = row.offsetTop - box.clientHeight / 2;
+  }
+}
+function branch(node) {
+  const key = node.path.join('.');
+  const fold = h('button', {
+    className: 'fold', disabled: !node.kids, 'aria-expanded': !!node.children,
+    'aria-label': `${node.children ? 'Fold' : 'Show what is inside'} ${node.kind} ${node.hint}`,
+    onclick: () => { if (!opened.delete(key)) opened.add(key); loadTree(); }
+  }, node.kids ? (node.children ? '▾' : '▸') : '');
+  const name = h('button', {
+    className: node.chosen ? 'node current' : 'node',
+    onclick: () => tell({ type: 'select', path: node.path }),
+    onpointerenter: () => tell({ type: 'peek', path: node.path }),
+    onpointerleave: () => tell({ type: 'peek', path: null })
+  }, h('b', {}, node.kind), h('span', { dir: 'auto' }, node.hint));
+  return h('div', { className: 'branch' }, h('div', { className: 'twig' }, fold, name),
+    ...(node.children ? [h('div', { className: 'leaves' }, ...node.children.map(branch))] : []));
 }
 
 /* ---------- Editing ---------- */
 
 const target = () => ({ scope, path: page.path, selector });
+// What to call these edits, in words, when the chosen element is what they are about.
+function described() {
+  const choice = info?.candidates.find((c) => c.selector === selector);
+  if (!choice) return {};
+  const more = choice.kind === 'one' ? '' : ` and ${choice.count - 1} more like it`;
+  return { name: info.name + more, was: info.computed };
+}
 
 // Several quick changes to the same thing, such as a slider drag, become one undo step.
 function commit(next, key = '') {
@@ -169,7 +216,7 @@ function setDoc(next) {
 
 /* The one way to change styles. The controls use it, and so can anything added later, such as an AI helper:
    hand it { 'font-size': '20px' } and it is validated, previewed, saved and undoable. */
-function edit(props, { force = false, on = target() } = {}) {
+function edit(props, { force = false, on = { ...target(), ...described() } } = {}) {
   const all = { ...companions(props), ...props };
   const next = M.applyProps({ ...doc, enabled: true }, on, all);
   commit(next, `${on.scope} ${on.selector} ${Object.keys(props)}`);
@@ -305,8 +352,8 @@ function renderChanges() {
   const items = doc.rules.map((r) => h('div', { className: 'change' },
     h('div', { className: 'where' }, whereText(r)),
     h('div', { className: 'bar' },
-      h('button', { className: 'name', title: `Select ${r.selector}`, onclick: () => openRule(r) }, r.selector),
-      h('button', { className: 'reset', title: 'Remove these edits', 'aria-label': `Remove edits to ${r.selector}`, onclick: () => remove(M.removeRule(doc, r)) }, '×')),
+      h('button', { className: 'name', title: `Select ${r.selector}`, dir: 'auto', onclick: () => openRule(r) }, r.name || r.selector),
+      h('button', { className: 'reset', title: 'Remove these edits', 'aria-label': `Remove edits to ${r.name || r.selector}`, onclick: () => remove(M.removeRule(doc, r)) }, '×')),
     h('ul', {}, ...Object.entries(r.props).map(([p, v]) => h('li', {}, h('span', {}, `${p}: ${v}`),
       h('button', { className: 'reset', title: 'Remove', 'aria-label': `Remove ${p}`, onclick: () => remove(M.applyProps(doc, r, { [p]: '' })) }, '×'))))));
   $('change-list').replaceChildren(...(items.length ? items : [h('div', { className: 'message' },
@@ -327,10 +374,11 @@ async function openRule(r) {
   setTimeout(() => { selector = r.selector; renderEditor(true); }, 50);
 }
 
-const exportCss = () => [M.toCss(doc, page.path, { important: $('important').checked }), M.customCss(doc, page.path)].filter(Boolean).join('\n\n');
+const cssOptions = () => ({ important: $('important').checked, comments: $('comments').checked });
+const exportCss = () => [M.toCss(doc, page.path, cssOptions()), M.customCss(doc, page.path)].filter(Boolean).join('\n\n');
 function renderCode() {
   const css = exportCss();
-  $('output').textContent = M.toCss(doc, page.path, { important: $('important').checked }) || '/* Your visual edits appear here as CSS. */';
+  $('output').textContent = M.toCss(doc, page.path, cssOptions()) || '/* Your visual edits appear here as CSS. */';
   $('copy').disabled = $('download').disabled = !css;
   $('custom-scope').textContent = scope === 'site' ? 'the whole site' : 'this page';
   if (document.activeElement !== $('custom')) $('custom').value = M.getCustom(doc, scope, page.path);
@@ -489,7 +537,7 @@ document.querySelector('nav').onkeydown = (e) => {
 };
 
 $('clear').onclick = () => remove(M.emptyDoc(doc.host), 'All edits on this site removed');
-$('important').onchange = renderCode;
+$('important').onchange = $('comments').onchange = renderCode;
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(exportCss()); toast('CSS copied'); } catch { toast('The browser blocked copying. Use Download instead.'); }
 };

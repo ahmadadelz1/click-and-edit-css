@@ -56,6 +56,10 @@
             </div>
             <label class="row"><span>Change</span><select id="reach"></select></label>
           </div>
+          <details id="structure" open>
+            <summary>Page structure</summary>
+            <div id="tree" aria-label="Page structure"></div>
+          </details>
           <div id="embedded" class="note" hidden>
             <span id="embedded-text"></span>
             <button id="embedded-allow">Allow and pick inside</button>
@@ -72,6 +76,7 @@
       <section id="code" role="tabpanel" aria-labelledby="tab-code" hidden>
         <h2>CSS from your edits</h2>
         <pre id="output" tabindex="0"></pre>
+        <label class="check"><input type="checkbox" id="comments" checked> Add a comment above each rule saying what it changed</label>
         <label class="check"><input type="checkbox" id="important" checked> Add <code>!important</code> so it overrides the site's own CSS</label>
         <div class="bar"><button id="copy" class="primary">Copy CSS</button><button id="download">Download .css file</button></div>
         <h2><label for="custom">Your own CSS for <span id="custom-scope"></span></label></h2>

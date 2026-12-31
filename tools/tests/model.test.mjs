@@ -54,3 +54,17 @@ test('a backup made under the old name still restores', () => {
   const text = JSON.stringify({ app: 'as-seen-on-browser-css', format: 1, sites: [] });
   assert.deepEqual(M.readBackup(text), []);
 });
+
+test('comments say what each rule changed and what it was', () => {
+  const at = { scope: 'page', path: '/', selector: 'h1', name: 'Heading "Hi */ there"', was: { 'font-size': '32px' } };
+  let doc = M.applyProps(M.emptyDoc('a.com'), at, { 'font-size': '40px' });
+  doc = M.applyProps(doc, { ...at, was: { 'font-size': '40px', color: 'rgb(0, 0, 0)' } }, { 'font-size': '50px', color: 'red' });
+  const css = M.toCss(doc, '/', { comments: true });
+  assert.match(css, /^\/\* Heading "Hi there"\n/);
+  assert.match(css, /- Text size: 50px \(was 32px\)/);
+  assert.match(css, /- Text color: red \(was rgb\(0, 0, 0\)\) \*\//);
+  assert.equal(css.split('*/').length, 2);
+  assert.doesNotMatch(M.toCss(doc, '/'), /\/\*/);
+  const [back] = M.readBackup(M.makeBackup([doc]));
+  assert.equal(M.toCss(back, '/', { comments: true }), css);
+});

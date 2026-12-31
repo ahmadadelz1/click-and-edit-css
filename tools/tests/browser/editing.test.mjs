@@ -53,7 +53,7 @@ test('editing, saving and exporting', async (t) => {
   await t.test('similar elements, all four sides', async () => {
     await pick(page, panel, '.lead');
     await panel.select('#reach', 'p.lead');
-    await panel.evaluate(() => document.querySelector('.check input').click());
+    await panel.evaluate(() => document.querySelector('#editor .check input').click());
     await type(panel, '[data-prop="padding-top"]', '12');
     await until(async () => (await page.$$eval('.lead', (els) => els.map((e) => getComputedStyle(e).padding))).join() === '12px,12px', 'both paragraphs');
     await panel.screenshot({ path: path.join(work, 'style.png') });
@@ -132,3 +132,18 @@ test('editing, saving and exporting', async (t) => {
 });
 
 test.after(() => { stop(); fs.rmSync(granted, { recursive: true, force: true }); });
+
+test('page structure selects parents and children, and the CSS carries comments', async (t) => {
+  const s = await start(grantedCopy('structure', ['127.0.0.1']));
+  t.after(() => s.browser.close());
+  const panel = await openPanel(s);
+  await pick(s.page, panel, '.btn');
+  const current = () => panel.$eval('#tree .current', (e) => e.textContent);
+  await until(async () => /^Link/.test(await current()), 'the picked link in the tree');
+  await panel.click('#tree .branch .leaves .node'); // the first thing inside the page: its heading
+  await until(async () => /^HeadingHome page/.test(await current()), 'selecting from the tree');
+  await type(panel, '[data-prop="font-size"]', '44');
+  await panel.click('#tab-code');
+  await until(async () => /Heading "Home page"[\s\S]*Text size: 44px \(was 30px\)/.test(await panel.$eval('#output', (e) => e.textContent)), 'the comment');
+  assert.deepEqual(panel.problems, []);
+});

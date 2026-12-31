@@ -4,7 +4,8 @@
    A site document:
    {
      v: 1, host, enabled, rev,
-     rules:  [{ scope: 'site'|'page', path, selector, media, state, props: { color: 'red' } }],
+     rules:  [{ scope: 'site'|'page', path, selector, media, state, props: { color: 'red' },
+               name: 'Heading "Welcome"', was: { color: 'rgb(0, 0, 0)' } }],  // for people: what and from what
      custom: { site: '', pages: { '/about': '' } }
    }
    `media` and `state` are always '' for now. They are there for screen sizes and hover states. */
@@ -43,6 +44,9 @@
     return v && v.length < 100000 && isContained(v) ? v : '';
   };
 
+  // Text that is safe inside a CSS comment and stays on one line.
+  const note = (text) => String(text ?? '').replace(/\s+/g, ' ').replace(/\*\/|\/\*|<\//g, ' ').trim().slice(0, 100);
+
   const sameTarget = (r, t) =>
     r.scope === t.scope && r.selector === t.selector &&
     (r.scope === 'site' || r.path === t.path) &&
@@ -63,6 +67,13 @@
       scope: target.scope, path: target.scope === 'page' ? target.path : '',
       selector: target.selector, media: target.media || '', state: target.state || '', props: next
     };
+    const name = note(target.name || old?.name);
+    if (name) rule.name = name;
+    // The value from before the first edit is the one worth remembering.
+    const was = Object.fromEntries(Object.keys(next)
+      .map((p) => [p, note(old?.was?.[p] ?? (old?.props[p] ? '' : target.was?.[p]))])
+      .filter(([, v]) => v));
+    if (Object.keys(was).length) rule.was = was;
     const keep = Object.keys(next).length > 0;
     const rules = old
       ? doc.rules.flatMap((r) => (r === old ? (keep ? [rule] : []) : [r]))
@@ -90,14 +101,31 @@
       : `${selector} {\n${body('')}\n}`;
   }
 
+  const WORDS = {
+    color: 'Text color', 'font-size': 'Text size', 'font-family': 'Font', 'font-weight': 'Text weight', 'font-style': 'Text style',
+    'line-height': 'Line spacing', 'letter-spacing': 'Letter spacing', 'text-align': 'Text alignment', 'background-color': 'Background color',
+    'background-image': 'Background picture', width: 'Width', height: 'Height', display: 'Display', opacity: 'Transparency',
+    'border-radius': 'Rounded corners', 'box-shadow': 'Shadow', 'text-shadow': 'Text shadow'
+  };
+  const words = (prop) => WORDS[prop] || prop[0].toUpperCase() + prop.slice(1).replace(/-/g, ' ');
+
+  // One line for each change, so it is clear what deleting it would undo.
+  function comment(rule) {
+    const lines = Object.entries(rule.props).map(([p, v]) => {
+      if (p === 'display' && v === 'none') return 'Hidden';
+      return `${words(p)}: ${note(v)}${rule.was?.[p] ? ` (was ${note(rule.was[p])})` : ''}`;
+    });
+    return `/* ${note(rule.name) || note(rule.selector)}${rule.scope === 'site' ? ', on the whole site' : ''}\n${lines.map((l) => `   - ${l}`).join('\n')} */`;
+  }
+
   // Page rules come after site rules so that the more specific choice wins.
   const rulesFor = (doc, path) => [
     ...doc.rules.filter((r) => r.scope === 'site'),
     ...doc.rules.filter((r) => r.scope === 'page' && r.path === path)
   ];
 
-  const toCss = (doc, path, { important = true } = {}) =>
-    rulesFor(doc, path).map((r) => ruleCss(r, important)).join('\n\n');
+  const toCss = (doc, path, { important = true, comments = false } = {}) =>
+    rulesFor(doc, path).map((r) => (comments ? `${comment(r)}\n` : '') + ruleCss(r, important)).join('\n\n');
 
   const customCss = (doc, path) =>
     [doc.custom.site, doc.custom.pages[path]].filter((c) => c && c.trim()).join('\n\n');
@@ -118,7 +146,9 @@
       if (scope === 'page' && (typeof r.path !== 'string' || !r.path.startsWith('/'))) continue;
       if (!r.props || typeof r.props !== 'object') continue;
       const props = Object.fromEntries(Object.entries(r.props).filter(([, v]) => typeof v === 'string'));
-      doc = applyProps(doc, { scope, path: r.path, selector: r.selector.trim(), media, state }, props);
+      const name = typeof r.name === 'string' ? r.name : '';
+      const was = r.was && typeof r.was === 'object' ? r.was : {};
+      doc = applyProps(doc, { scope, path: r.path, selector: r.selector.trim(), media, state, name, was }, props);
     }
     if (typeof raw.custom?.site === 'string') doc = setCustom(doc, 'site', '', raw.custom.site);
     for (const [path, css] of Object.entries(raw.custom?.pages || {})) {
